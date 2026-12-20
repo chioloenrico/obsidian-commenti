@@ -1,4 +1,4 @@
-/* ---- evidenziazione nel testo ---- */
+/* ---- highlighting in the text ---- */
 
 .commento-ancora {
   background-color: rgba(255, 196, 0, 0.22);
@@ -16,7 +16,7 @@
   box-shadow: inset 0 -2px 0 rgba(130, 130, 130, 0.45);
 }
 
-/* ---- pannello ---- */
+/* ---- side panel ---- */
 
 .commenti-pannello {
   padding: 0.6rem 0.7rem 2rem;
@@ -134,7 +134,7 @@
   background-color: var(--text-error);
 }
 
-/* ---- modale ---- */
+/* ---- modal ---- */
 
 .commenti-modale h3 {
   margin: 0 0 0.6rem;
@@ -172,7 +172,7 @@
   font-size: var(--font-ui-smaller);
 }
 
-/* ---- fumetto sul testo evidenziato ---- */
+/* ---- popover on highlighted text ---- */
 
 .commenti-fumetto {
   position: fixed;

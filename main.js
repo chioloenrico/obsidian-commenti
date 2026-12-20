@@ -9,12 +9,12 @@ const CARTELLA = '.commenti';
 const CONTESTO = 48;
 
 const IMPOSTAZIONI_DEFAULT = {
-  autore: 'Io',
+  autore: 'Me',
   mostraRisolti: false
 };
 
 /* ------------------------------------------------------------------ */
-/* Ancoraggio: ritrova nel testo la porzione a cui il commento si lega */
+/* Anchoring: find the part of the text a comment is attached to     */
 /* ------------------------------------------------------------------ */
 
 function suffissoComune(a, b) {
@@ -34,14 +34,14 @@ function trovaAncora(testo, c) {
   const pre = c.prefix || '';
   const suf = c.suffix || '';
 
-  // 1. contesto completo: la corrispondenza piu' affidabile
+  // 1. full context: the most reliable match
   if (pre || suf) {
     const intero = pre + c.quote + suf;
     const i = testo.indexOf(intero);
     if (i !== -1) return { from: i + pre.length, to: i + pre.length + c.quote.length };
   }
 
-  // 2. tutte le occorrenze della citazione, scelta per somiglianza di contesto
+  // 2. every occurrence of the quote, picked by how similar its context is
   const posizioni = [];
   let i = testo.indexOf(c.quote);
   while (i !== -1 && posizioni.length < 200) {
@@ -63,7 +63,7 @@ function trovaAncora(testo, c) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Evidenziazione nell'editor                                          */
+/* Highlighting in the editor                                         */
 /* ------------------------------------------------------------------ */
 
 const effettoAggiorna = StateEffect.define();
@@ -117,7 +117,7 @@ function estensioneEvidenziazione(plugin) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Modale di inserimento                                               */
+/* Comment modal                                                      */
 /* ------------------------------------------------------------------ */
 
 class ModaleCommento extends Modal {
@@ -125,7 +125,7 @@ class ModaleCommento extends Modal {
     super(app);
     this.citazione = opzioni.citazione || '';
     this.valore = opzioni.valore || '';
-    this.titolo = opzioni.titolo || 'Nuovo commento';
+    this.titolo = opzioni.titolo || 'New comment';
     this.onConferma = opzioni.onConferma;
   }
 
@@ -142,16 +142,16 @@ class ModaleCommento extends Modal {
     const area = contentEl.createEl('textarea', { cls: 'commenti-modale-testo' });
     area.value = this.valore;
     area.rows = 6;
-    area.placeholder = 'Cosa non va, o cosa manca.';
+    area.placeholder = "What doesn't work, or what's missing.";
     window.setTimeout(() => area.focus(), 0);
 
     const barra = contentEl.createDiv({ cls: 'commenti-modale-barra' });
-    barra.createSpan({ cls: 'commenti-modale-aiuto', text: 'Cmd+Invio per salvare' });
-    const salva = barra.createEl('button', { text: 'Salva', cls: 'mod-cta' });
+    barra.createSpan({ cls: 'commenti-modale-aiuto', text: 'Cmd+Enter to save' });
+    const salva = barra.createEl('button', { text: 'Save', cls: 'mod-cta' });
 
     const conferma = () => {
       const testo = area.value.trim();
-      if (!testo) { new Notice('Commento vuoto.'); return; }
+      if (!testo) { new Notice('Empty comment.'); return; }
       this.close();
       this.onConferma(testo);
     };
@@ -168,7 +168,7 @@ class ModaleCommento extends Modal {
 }
 
 /* ------------------------------------------------------------------ */
-/* Fumetto sul testo evidenziato                                       */
+/* Popover on highlighted text                                        */
 /* ------------------------------------------------------------------ */
 
 class Fumetto {
@@ -192,7 +192,7 @@ class Fumetto {
     this.el = el;
     for (const c of commenti) this.disegnaVoce(el, file, c);
 
-    // posiziona sotto il click, e sopra se sotto non ci sta
+    // place it below the click, or above if there is no room below
     el.addClass('commenti-fumetto-nascosto');
     el.setCssStyles({ left: '0px', top: '0px' });
     const r = el.getBoundingClientRect();
@@ -233,14 +233,14 @@ class Fumetto {
 
     voce.createDiv({
       cls: 'commenti-fumetto-meta',
-      text: `${c.autore || ''} - ${(c.creato || '').slice(0, 10)}${c.stato === 'risolto' ? ' - risolto' : ''}`
+      text: `${c.autore || ''} - ${(c.creato || '').slice(0, 10)}${c.stato === 'risolto' ? ' - resolved' : ''}`
     });
 
-    if (c.risposta) voce.createDiv({ cls: 'commenti-fumetto-risposta', text: 'Fatto: ' + c.risposta });
+    if (c.risposta) voce.createDiv({ cls: 'commenti-fumetto-risposta', text: 'Done: ' + c.risposta });
 
     const azioni = voce.createDiv({ cls: 'commenti-fumetto-azioni' });
 
-    const modifica = azioni.createEl('button', { cls: 'mod-cta', text: 'Modifica' });
+    const modifica = azioni.createEl('button', { cls: 'mod-cta', text: 'Edit' });
     modifica.addEventListener('click', () => {
       testo.hide();
       azioni.hide();
@@ -251,16 +251,16 @@ class Fumetto {
       window.setTimeout(() => { area.focus(); area.select(); }, 0);
 
       const barra = voce.createDiv({ cls: 'commenti-fumetto-azioni' });
-      barra.createSpan({ cls: 'commenti-fumetto-aiuto', text: 'Cmd+Invio' });
-      const salva = barra.createEl('button', { cls: 'mod-cta', text: 'Salva' });
-      const annulla = barra.createEl('button', { text: 'Annulla' });
+      barra.createSpan({ cls: 'commenti-fumetto-aiuto', text: 'Cmd+Enter' });
+      const salva = barra.createEl('button', { cls: 'mod-cta', text: 'Save' });
+      const annulla = barra.createEl('button', { text: 'Cancel' });
 
       const esci = () => { area.remove(); barra.remove(); testo.show(); azioni.show(); };
       annulla.addEventListener('click', esci);
 
       const conferma = async () => {
         const nuovo = area.value.trim();
-        if (!nuovo) { new Notice('Commento vuoto.'); return; }
+        if (!nuovo) { new Notice('Empty comment.'); return; }
         await this.plugin.modificaCommento(file.path, c.id, nuovo);
         c.testo = nuovo;
         testo.setText(nuovo);
@@ -274,14 +274,14 @@ class Fumetto {
       });
     });
 
-    const risolvi = azioni.createEl('button', { text: c.stato === 'risolto' ? 'Riapri' : 'Risolvi' });
+    const risolvi = azioni.createEl('button', { text: c.stato === 'risolto' ? 'Reopen' : 'Resolve' });
     risolvi.addEventListener('click', async () => {
       await this.plugin.cambiaStato(file.path, c.id, c.stato === 'risolto' ? 'aperto' : 'risolto');
       this.chiudi();
       await this.plugin.ridisegnaPannello();
     });
 
-    const elimina = azioni.createEl('button', { cls: 'commenti-elimina', text: 'Elimina' });
+    const elimina = azioni.createEl('button', { cls: 'commenti-elimina', text: 'Delete' });
     elimina.addEventListener('click', async () => {
       await this.plugin.eliminaCommento(file.path, c.id);
       this.chiudi();
@@ -291,7 +291,7 @@ class Fumetto {
 }
 
 /* ------------------------------------------------------------------ */
-/* Pannello laterale                                                   */
+/* Side panel                                                         */
 /* ------------------------------------------------------------------ */
 
 class PannelloCommenti extends ItemView {
@@ -321,7 +321,7 @@ class PannelloCommenti extends ItemView {
 
     const file = attuale;
     if (!file) {
-      contenitore.createDiv({ cls: 'commenti-vuoto', text: 'Nessuna nota aperta.' });
+      contenitore.createDiv({ cls: 'commenti-vuoto', text: 'No note open.' });
       return;
     }
 
@@ -333,13 +333,13 @@ class PannelloCommenti extends ItemView {
     testata.createDiv({ cls: 'commenti-titolo', text: file.basename });
     testata.createDiv({
       cls: 'commenti-conteggio',
-      text: `${aperti.length} aperti, ${risolti.length} risolti`
+      text: `${aperti.length} open, ${risolti.length} resolved`
     });
 
     if (commenti.length === 0) {
       contenitore.createDiv({
         cls: 'commenti-vuoto',
-        text: 'Nessun commento. Seleziona del testo e premi il comando "Commenti: aggiungi".'
+        text: 'No comments yet. Select some text and run the "Add comment on selection" command, or right-click it.'
       });
       return;
     }
@@ -349,7 +349,7 @@ class PannelloCommenti extends ItemView {
 
     for (const c of aperti) this.disegnaCommento(lista, c, file, testo);
     if (risolti.length) {
-      lista.createDiv({ cls: 'commenti-separatore', text: 'Risolti' });
+      lista.createDiv({ cls: 'commenti-separatore', text: 'Resolved' });
       for (const c of risolti) this.disegnaCommento(lista, c, file, testo);
     }
   }
@@ -369,7 +369,7 @@ class PannelloCommenti extends ItemView {
     if (!ancora) {
       carta.createDiv({
         cls: 'commenti-avviso',
-        text: 'Testo non più trovato nella nota: commento orfano.'
+        text: 'The quoted text is no longer in the note: this comment is orphaned.'
       });
     }
 
@@ -379,20 +379,20 @@ class PannelloCommenti extends ItemView {
     const azioni = carta.createDiv({ cls: 'commenti-azioni' });
 
     if (ancora) {
-      const vai = azioni.createEl('button', { text: 'Vai' });
+      const vai = azioni.createEl('button', { text: 'Go to' });
       vai.addEventListener('click', () => this.plugin.vaiAlCommento(file, c));
     }
 
-    const risolvi = azioni.createEl('button', { text: c.stato === 'risolto' ? 'Riapri' : 'Risolvi' });
+    const risolvi = azioni.createEl('button', { text: c.stato === 'risolto' ? 'Reopen' : 'Resolve' });
     risolvi.addEventListener('click', async () => {
       await this.plugin.cambiaStato(file.path, c.id, c.stato === 'risolto' ? 'aperto' : 'risolto');
       await this.disegna(true);
     });
 
-    const modifica = azioni.createEl('button', { text: 'Modifica' });
+    const modifica = azioni.createEl('button', { text: 'Edit' });
     modifica.addEventListener('click', () => {
       new ModaleCommento(this.app, {
-        titolo: 'Modifica commento',
+        titolo: 'Edit comment',
         citazione: c.quote,
         valore: c.testo,
         onConferma: async (nuovo) => {
@@ -402,7 +402,7 @@ class PannelloCommenti extends ItemView {
       }).open();
     });
 
-    const elimina = azioni.createEl('button', { cls: 'commenti-elimina', text: 'Elimina' });
+    const elimina = azioni.createEl('button', { cls: 'commenti-elimina', text: 'Delete' });
     elimina.addEventListener('click', async () => {
       await this.plugin.eliminaCommento(file.path, c.id);
       await this.disegna(true);
@@ -426,7 +426,7 @@ class PannelloCommenti extends ItemView {
 }
 
 /* ------------------------------------------------------------------ */
-/* Impostazioni                                                        */
+/* Settings                                                           */
 /* ------------------------------------------------------------------ */
 
 class SchedaImpostazioni extends PluginSettingTab {
@@ -440,8 +440,8 @@ class SchedaImpostazioni extends PluginSettingTab {
     containerEl.empty();
 
     new Setting(containerEl)
-      .setName('Autore')
-      .setDesc('Nome scritto su ogni commento nuovo.')
+      .setName('Author')
+      .setDesc('Name written on every new comment.')
       .addText((t) =>
         t.setValue(this.plugin.impostazioni.autore).onChange(async (v) => {
           this.plugin.impostazioni.autore = v;
@@ -450,8 +450,8 @@ class SchedaImpostazioni extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName('Evidenzia anche i commenti risolti')
-      .setDesc('Se attivo, il testo dei commenti già chiusi resta segnato nell\'editor.')
+      .setName('Highlight resolved comments too')
+      .setDesc('When on, the text of comments that are already resolved stays highlighted in the editor.')
       .addToggle((t) =>
         t.setValue(this.plugin.impostazioni.mostraRisolti).onChange(async (v) => {
           this.plugin.impostazioni.mostraRisolti = v;
@@ -499,31 +499,31 @@ module.exports = class PluginCommenti extends Plugin {
 
     this.addCommand({
       id: 'aggiungi',
-      name: 'Aggiungi commento sulla selezione',
+      name: 'Add comment on selection',
       editorCallback: (editor, vista) => this.aggiungiCommento(editor, vista)
     });
 
     this.addCommand({
       id: 'apri-pannello',
-      name: 'Apri il pannello dei commenti',
+      name: 'Open comments panel',
       callback: () => this.apriPannello()
     });
 
-    // Via piu' affidabile della scorciatoia: tasto destro sulla selezione.
+    // More reliable than a hotkey: right-click on the selection.
     this.registerEvent(
       this.app.workspace.on('editor-menu', (menu, editor, vista) => {
         const selezione = editor.getSelection();
         if (!selezione || !selezione.trim()) return;
         menu.addItem((voce) =>
           voce
-            .setTitle('Aggiungi commento')
+            .setTitle('Add comment')
             .setIcon('message-square')
             .onClick(() => this.aggiungiCommento(editor, vista))
         );
       })
     );
 
-    this.addRibbonIcon('message-square', 'Commenti', () => this.apriPannello());
+    this.addRibbonIcon('message-square', 'Open comments panel', () => this.apriPannello());
 
     this.registerEvent(
       this.app.workspace.on('file-open', async (file) => {
@@ -541,8 +541,8 @@ module.exports = class PluginCommenti extends Plugin {
       })
     );
 
-    // I commenti scritti da fuori (un agente con commenti.py) compaiono senza riaprire la nota:
-    // ogni pochi secondi si guarda se il file di appoggio della nota attiva e' cambiato su disco.
+    // Comments written from outside (an agent using commenti.py) show up without reopening the note:
+    // every few seconds we check whether the active note's sidecar file changed on disk.
     this.visti = new Map();
     this.registerInterval(window.setInterval(async () => {
       const file = this.fileAttivo();
@@ -580,7 +580,7 @@ module.exports = class PluginCommenti extends Plugin {
     await this.saveData(this.impostazioni);
   }
 
-  /* --- stato --- */
+  /* --- state --- */
 
   fileAttivo() {
     const file = this.app.workspace.getActiveFile();
@@ -631,8 +631,8 @@ module.exports = class PluginCommenti extends Plugin {
       if (!Array.isArray(dati.commenti)) dati.commenti = [];
       return dati;
     } catch (e) {
-      console.error('[commenti] file illeggibile:', p, e);
-      new Notice('Commenti: file di appoggio illeggibile, controlla la console.');
+      console.error('[commenti] unreadable file:', p, e);
+      new Notice('Commenti: the sidecar file could not be read, check the console.');
       return { versione: 1, nota: percorsoNota, commenti: [] };
     }
   }
@@ -664,15 +664,15 @@ module.exports = class PluginCommenti extends Plugin {
     this.cache.delete(vecchio);
   }
 
-  /* --- operazioni --- */
+  /* --- operations --- */
 
   async aggiungiCommento(editor, vista) {
     const file = vista && vista.file ? vista.file : this.fileAttivo();
-    if (!file) { new Notice('Nessuna nota aperta.'); return; }
+    if (!file) { new Notice('No note open.'); return; }
 
     const selezione = editor.getSelection();
     if (!selezione || !selezione.trim()) {
-      new Notice('Seleziona prima il testo da commentare.');
+      new Notice('Select the text to comment on first.');
       return;
     }
 
@@ -700,7 +700,7 @@ module.exports = class PluginCommenti extends Plugin {
         await this.scriviSidecar(file.path, dati);
         this.aggiornaEditor();
         await this.apriPannello(false);
-        new Notice('Commento salvato.');
+        new Notice('Comment saved.');
       }
     }).open();
   }
@@ -731,14 +731,14 @@ module.exports = class PluginCommenti extends Plugin {
     this.aggiornaEditor();
   }
 
-  /* --- interfaccia --- */
+  /* --- interface --- */
 
   async apriPannello(attiva = true) {
     let leaf = this.app.workspace.getLeavesOfType(TIPO_VISTA)[0];
     if (!leaf) {
       leaf = this.app.workspace.getRightLeaf(false);
       if (!leaf) {
-        new Notice('Commenti: non riesco ad aprire la colonna di destra.');
+        new Notice('Commenti: could not open the right sidebar.');
         return null;
       }
       await leaf.setViewState({ type: TIPO_VISTA, active: attiva });
@@ -756,13 +756,13 @@ module.exports = class PluginCommenti extends Plugin {
   vaiAlCommento(file, c) {
     const vista = this.vistaDellaNota(file.path);
     if (!vista || !vista.editor) {
-      new Notice('Apri la nota in modalità modifica per saltare al testo.');
+      new Notice('Open the note in editing view to jump to the text.');
       return;
     }
     this.app.workspace.setActiveLeaf(vista.leaf, { focus: true });
     const editor = vista.editor;
     const ancora = trovaAncora(editor.getValue(), c);
-    if (!ancora) { new Notice('Testo non trovato: commento orfano.'); return; }
+    if (!ancora) { new Notice('Text not found: this comment is orphaned.'); return; }
     const da = editor.offsetToPos(ancora.from);
     const a = editor.offsetToPos(ancora.to);
     editor.setSelection(da, a);

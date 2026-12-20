@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
-"""Legge, scrive e chiude i commenti del plugin Obsidian "Commenti".
+"""Reads, writes and resolves the comments of the Obsidian plugin "Commenti".
 
-I commenti stanno in .commenti/<percorso della nota>.json nella radice del vault.
-Questo script serve a leggerli tutti in una passata e a chiuderli dopo averli
-lavorati, senza aprire Obsidian.
+Comments live in .commenti/<note path>.json at the root of the vault. This
+script lets you read them all in one pass and resolve them once they are dealt
+with, without opening Obsidian.
 
-    commenti.py lista                    tutti i commenti aperti del vault
-    commenti.py lista --nota "La mia nota"   solo le note col percorso che combacia
-    commenti.py lista --tutti            include i risolti
-    commenti.py lista --json             uscita per un altro programma
-    commenti.py risolvi ID [ID ...]      chiude uno o piu' commenti
-    commenti.py risolvi --nota "La mia nota" --tutti-aperti
-    commenti.py rispondi ID "testo"      annota cosa e' stato fatto
-    commenti.py orfani                   commenti il cui testo non esiste piu'
-    commenti.py aggiungi --nota "La mia nota" --cita "frase esatta" "commento"
-    commenti.py aggiungi --nota "La mia nota" --file commenti.json
-                                         piu' commenti insieme: [{"cita": "...", "testo": "..."}]
+    commenti.py list                     every open comment in the vault
+    commenti.py list --note "My note"    only notes whose path matches
+    commenti.py list --all               include resolved comments
+    commenti.py list --json              output for another program
+    commenti.py resolve ID [ID ...]      resolve one or more comments
+    commenti.py resolve --note "My note" --all-open
+    commenti.py reply ID "text"          record what was done
+    commenti.py orphans                  comments whose text no longer exists
+    commenti.py add --note "My note" --quote "exact sentence" "comment"
+    commenti.py add --note "My note" --file comments.json
+                                         several comments at once: [{"quote": "...", "text": "..."}]
 
-I commenti aggiunti da qui portano l'autore "Claude" (--autore per cambiarlo): cosi'
-restano distinti da quelli che scrivi nell'editor.
+Comments added from here are signed "Claude" (change it with --author), so they
+stay distinct from the ones you write in the editor.
+
+The Italian command and option names (lista, rispondi, risolvi, aggiungi,
+orfani, --nota, --cita, --contesto, --autore, --tutti, --tutti-aperti) still work.
 """
 
 import argparse
@@ -55,7 +58,7 @@ def carica(sidecar: Path) -> dict:
     try:
         dati = json.loads(sidecar.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as errore:
-        print(f"[commenti] {sidecar}: illeggibile ({errore})", file=sys.stderr)
+        print(f"[commenti] {sidecar}: unreadable ({errore})", file=sys.stderr)
         return {"commenti": []}
     if not isinstance(dati.get("commenti"), list):
         dati["commenti"] = []
@@ -81,7 +84,7 @@ def prefisso_comune(a: str, b: str) -> int:
 
 
 def trova_ancora(testo: str, c: dict):
-    """Ritorna (inizio, fine) della citazione nel testo, o None se non c'e' piu'."""
+    """Return (start, end) of the quote in the text, or None if it is no longer there."""
     quote = c.get("quote") or ""
     if not quote:
         return None
@@ -123,7 +126,7 @@ def accorcia(s: str, limite: int = 220) -> str:
 
 
 def raccogli(radice: Path, filtro: str | None, includi_risolti: bool):
-    """Ritorna [(percorso_nota, testo_nota, [commenti arricchiti])]."""
+    """Return [(note_path, note_text, [comments with computed fields])]."""
     fuori = []
     for sidecar in sidecar_tutti(radice):
         nota = percorso_nota(radice, sidecar)
@@ -162,36 +165,36 @@ def comando_lista(args) -> int:
         return 0
 
     if not gruppi:
-        print("Nessun commento aperto." if not args.tutti else "Nessun commento.")
+        print("No open comments." if not args.tutti else "No comments.")
         return 0
 
     totale = 0
     for nota, testo, commenti in gruppi:
         aperti = sum(1 for c in commenti if c.get("stato") != "risolto")
-        print(f"\n=== {nota}  ({aperti} aperti su {len(commenti)} mostrati)")
+        print(f"\n=== {nota}  ({aperti} open of {len(commenti)} shown)")
         for c in commenti:
             totale += 1
-            stato = "" if c.get("stato") != "risolto" else "  [RISOLTO]"
+            stato = "" if c.get("stato") != "risolto" else "  [RESOLVED]"
             marchio = ""
             if c["_nota_mancante"]:
-                marchio = "  [NOTA MANCANTE]"
+                marchio = "  [NOTE MISSING]"
             elif c["_orfano"]:
-                marchio = "  [ORFANO: testo non piu' presente]"
-            print(f"\n  [{c['id']}] riga {c['_riga']}{stato}{marchio}")
-            print(f"    citato : {accorcia(c.get('quote', ''))}")
-            print(f"    chiede : {accorcia(c.get('testo', ''), 600)}")
+                marchio = "  [ORPHAN: text no longer present]"
+            print(f"\n  [{c['id']}] line {c['_riga']}{stato}{marchio}")
+            print(f"    quote  : {accorcia(c.get('quote', ''))}")
+            print(f"    asks   : {accorcia(c.get('testo', ''), 600)}")
             if c.get("risposta"):
-                print(f"    fatto  : {accorcia(c['risposta'], 400)}")
+                print(f"    done   : {accorcia(c['risposta'], 400)}")
             if args.contesto and testo is not None and not c["_orfano"]:
                 righe = testo.splitlines()
                 a = max(0, (c["_riga"] or 1) - 1 - args.contesto)
                 b = min(len(righe), (c["_riga"] or 1) + args.contesto)
-                print("    contesto:")
+                print("    context:")
                 for n in range(a, b):
                     print(f"      {n + 1:>5} | {righe[n]}")
 
-    print(f"\n--- {totale} commenti in {len(gruppi)} note.")
-    print("Per chiuderli: commenti.py risolvi <id> [<id> ...]")
+    print(f"\n--- {totale} comments in {len(gruppi)} notes.")
+    print("To resolve them: commenti.py resolve <id> [<id> ...]")
     return 0
 
 
@@ -199,7 +202,7 @@ def comando_risolvi(args) -> int:
     radice = radice_vault()
     ids = set(args.id)
     if not ids and not args.tutti_aperti:
-        print("Serve almeno un id, oppure --tutti-aperti.", file=sys.stderr)
+        print("Give at least one id, or --all-open.", file=sys.stderr)
         return 2
 
     chiusi = []
@@ -221,11 +224,11 @@ def comando_risolvi(args) -> int:
 
     trovati = {i for _, i in chiusi}
     for mancante in sorted(ids - trovati):
-        print(f"Non trovato o gia' risolto: {mancante}", file=sys.stderr)
+        print(f"Not found or already resolved: {mancante}", file=sys.stderr)
 
     for nota, i in chiusi:
-        print(f"risolto {i}  ({nota})")
-    print(f"{len(chiusi)} commenti chiusi.")
+        print(f"resolved {i}  ({nota})")
+    print(f"{len(chiusi)} comments resolved.")
     return 0
 
 
@@ -237,9 +240,9 @@ def comando_rispondi(args) -> int:
             if c["id"] == args.id:
                 c["risposta"] = args.testo
                 salva(sidecar, dati)
-                print(f"risposta salvata su {args.id} ({percorso_nota(radice, sidecar)})")
+                print(f"reply saved on {args.id} ({percorso_nota(radice, sidecar)})")
                 return 0
-    print(f"Commento {args.id} non trovato.", file=sys.stderr)
+    print(f"Comment {args.id} not found.", file=sys.stderr)
     return 1
 
 
@@ -252,15 +255,15 @@ def comando_orfani(args) -> int:
             continue
         print(f"\n=== {nota}")
         for c in orfani:
-            causa = "nota mancante" if c["_nota_mancante"] else "testo cambiato"
+            causa = "note missing" if c["_nota_mancante"] else "text changed"
             print(f"  [{c['id']}] {causa}: {accorcia(c.get('quote', ''), 120)}")
             trovati += 1
-    print(f"\n{trovati} commenti senza ancora." if trovati else "Nessun commento orfano.")
+    print(f"\n{trovati} comments without an anchor." if trovati else "No orphaned comments.")
     return 0
 
 
 def trova_nota(radice: Path, pezzo: str) -> str:
-    """Percorso relativo della nota il cui percorso contiene `pezzo`. Deve essercene una sola."""
+    """Relative path of the note whose path contains `pezzo`. Exactly one must match."""
     if (radice / pezzo).is_file():
         return Path(pezzo).as_posix()
     trovate = []
@@ -273,8 +276,8 @@ def trova_nota(radice: Path, pezzo: str) -> str:
     if len(trovate) == 1:
         return trovate[0]
     if not trovate:
-        sys.exit(f'Nessuna nota per "{pezzo}".')
-    sys.exit("Piu' note corrispondono:\n" + "\n".join(sorted(trovate)))
+        sys.exit(f'No note matches "{pezzo}".')
+    sys.exit("More than one note matches:\n" + "\n".join(sorted(trovate)))
 
 
 def base36(n: int) -> str:
@@ -294,22 +297,24 @@ def comando_aggiungi(args) -> int:
     if args.file:
         voci = json.loads(Path(args.file).read_text(encoding="utf-8"))
     elif args.cita and args.testo:
-        voci = [{"cita": args.cita, "testo": args.testo}]
+        voci = [{"quote": args.cita, "text": args.testo}]
     else:
-        print("Serve --cita con il commento, oppure --file.", file=sys.stderr)
+        print("Give --quote with the comment text, or --file.", file=sys.stderr)
         return 2
 
-    # Prima si controllano tutte le citazioni: se una non regge non si scrive niente.
+    # Check every quote first: if one fails, nothing is written.
     nuovi, errori = [], []
     for n, v in enumerate(voci, 1):
-        cita, corpo = v.get("cita") or "", (v.get("testo") or "").strip()
+        # "quote"/"text" keys, or the older Italian "cita"/"testo".
+        cita = v.get("quote") or v.get("cita") or ""
+        corpo = (v.get("text") or v.get("testo") or "").strip()
         volte = testo_nota.count(cita) if cita else 0
         if not corpo:
-            errori.append(f"{n}: commento vuoto")
+            errori.append(f"{n}: empty comment")
         elif volte == 0:
-            errori.append(f"{n}: citazione non trovata nella nota: {accorcia(cita, 80)}")
+            errori.append(f"{n}: quote not found in the note: {accorcia(cita, 80)}")
         elif volte > 1:
-            errori.append(f"{n}: citazione presente {volte} volte, allungala: {accorcia(cita, 80)}")
+            errori.append(f"{n}: quote appears {volte} times, make it longer: {accorcia(cita, 80)}")
         else:
             inizio = testo_nota.find(cita)
             fine = inizio + len(cita)
@@ -328,7 +333,7 @@ def comando_aggiungi(args) -> int:
             })
             time.sleep(0.002)
     if errori:
-        print("Niente salvato.\n" + "\n".join(errori), file=sys.stderr)
+        print("Nothing saved.\n" + "\n".join(errori), file=sys.stderr)
         return 1
 
     sidecar = radice / CARTELLA / (nota + ".json")
@@ -339,8 +344,8 @@ def comando_aggiungi(args) -> int:
     sidecar.parent.mkdir(parents=True, exist_ok=True)
     salva(sidecar, dati)
     for c in sorted(nuovi, key=lambda x: x["riga"]):
-        print(f"[{c['id']}] riga {c['riga']}: {accorcia(c['quote'], 70)}")
-    print(f"{len(nuovi)} commenti aggiunti a {nota}.")
+        print(f"[{c['id']}] line {c['riga']}: {accorcia(c['quote'], 70)}")
+    print(f"{len(nuovi)} comments added to {nota}.")
     return 0
 
 
@@ -348,34 +353,37 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="comando", required=True)
 
-    pl = sub.add_parser("lista", help="mostra i commenti")
-    pl.add_argument("--nota", help="filtra per pezzo di percorso della nota")
-    pl.add_argument("--tutti", action="store_true", help="includi i risolti")
-    pl.add_argument("--json", action="store_true", help="uscita JSON")
-    pl.add_argument("--contesto", type=int, default=0, metavar="N", help="stampa N righe della nota intorno all'ancora")
+    pl = sub.add_parser("list", aliases=["lista"], help="show comments")
+    pl.add_argument("--note", "--nota", dest="nota", metavar="NOTE", help="filter by part of the note path")
+    pl.add_argument("--all", "--tutti", dest="tutti", action="store_true", help="include resolved comments")
+    pl.add_argument("--json", action="store_true", help="JSON output")
+    pl.add_argument("--context", "--contesto", dest="contesto", type=int, default=0, metavar="N",
+                    help="print N lines of the note around the anchor")
     pl.set_defaults(func=comando_lista)
 
-    pr = sub.add_parser("risolvi", help="chiude uno o piu' commenti")
-    pr.add_argument("id", nargs="*", help="id dei commenti")
-    pr.add_argument("--nota", help="limita a una nota (con --tutti-aperti)")
-    pr.add_argument("--tutti-aperti", action="store_true", help="chiude tutti gli aperti")
+    pr = sub.add_parser("resolve", aliases=["risolvi"], help="resolve one or more comments")
+    pr.add_argument("id", nargs="*", help="comment ids")
+    pr.add_argument("--note", "--nota", dest="nota", metavar="NOTE", help="limit to one note (with --all-open)")
+    pr.add_argument("--all-open", "--tutti-aperti", dest="tutti_aperti", action="store_true",
+                    help="resolve every open comment")
     pr.set_defaults(func=comando_risolvi)
 
-    pp = sub.add_parser("rispondi", help="annota cosa e' stato fatto su un commento")
+    pp = sub.add_parser("reply", aliases=["rispondi"], help="record what was done on a comment")
     pp.add_argument("id")
-    pp.add_argument("testo")
+    pp.add_argument("testo", metavar="text", help="what was done")
     pp.set_defaults(func=comando_rispondi)
 
-    po = sub.add_parser("orfani", help="commenti la cui ancora non esiste piu'")
-    po.add_argument("--nota", help="filtra per pezzo di percorso della nota")
+    po = sub.add_parser("orphans", aliases=["orfani"], help="comments whose anchor no longer exists")
+    po.add_argument("--note", "--nota", dest="nota", metavar="NOTE", help="filter by part of the note path")
     po.set_defaults(func=comando_orfani)
 
-    pa = sub.add_parser("aggiungi", help="aggiunge commenti ancorati a una citazione della nota")
-    pa.add_argument("testo", nargs="?", help="il commento")
-    pa.add_argument("--nota", required=True, help="percorso della nota o un suo pezzo")
-    pa.add_argument("--cita", help="il testo esatto a cui ancorare il commento, presente una sola volta")
-    pa.add_argument("--file", help='JSON con piu\' commenti: [{"cita": "...", "testo": "..."}]')
-    pa.add_argument("--autore", default="Claude")
+    pa = sub.add_parser("add", aliases=["aggiungi"], help="add comments anchored to a quote from the note")
+    pa.add_argument("testo", nargs="?", metavar="comment", help="the comment text")
+    pa.add_argument("--note", "--nota", dest="nota", metavar="NOTE", required=True, help="path of the note, or part of it")
+    pa.add_argument("--quote", "--cita", dest="cita", metavar="QUOTE",
+                    help="the exact text to anchor the comment to; it must appear only once")
+    pa.add_argument("--file", help='JSON with several comments: [{"quote": "...", "text": "..."}]')
+    pa.add_argument("--author", "--autore", dest="autore", metavar="AUTHOR", default="Claude", help="author name (default: Claude)")
     pa.set_defaults(func=comando_aggiungi)
 
     args = p.parse_args()

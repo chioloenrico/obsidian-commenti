@@ -1,9 +1,9 @@
 {
   "id": "commenti",
   "name": "Commenti",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "minAppVersion": "1.5.0",
-  "description": "Commenti ancorati a una selezione di testo, in stile Google Docs. Le note restano pulite: i commenti vivono in file JSON affiancati, leggibili da un agente.",
+  "description": "Comments anchored to selected text, like in Google Docs. They live in sidecar JSON files, so notes stay clean and an AI agent can read and resolve them.",
   "author": "Enrico Chiolo",
   "isDesktopOnly": false,
   "authorUrl": "https://github.com/chioloenrico"

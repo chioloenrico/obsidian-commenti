@@ -1,62 +1,64 @@
 # Commenti
 
-Un plugin di Obsidian per commentare il testo come in Google Docs: selezioni una frase, ci scrivi sopra un commento, e la frase resta evidenziata in giallo.
+An Obsidian plugin for commenting on text the way you do in Google Docs: you select a sentence, write a comment on it, and the sentence stays highlighted in yellow.
 
-L'ho scritto per lavorare con un LLM sui miei testi. Invece di chiedergli di riscrivere tutto, gli lascio i commenti nei punti precisi in cui una frase non funziona, manca un dato o va cambiato qualcosa. Lui li legge tutti in una passata, interviene solo lì e chiude ogni commento dicendo cosa ha cambiato.
+I wrote it to work with an LLM on my own texts. Instead of asking it to rewrite everything, I leave comments exactly where a sentence doesn't work, a fact is missing or something needs to change. The agent reads them all in one pass, changes only those spots and closes each comment saying what it changed.
 
-La nota resta pulita, perché nel markdown non finisce niente. I commenti stanno in un file JSON a parte, sotto `.commenti/` nella radice del vault, con lo stesso percorso della nota più `.json`.
+The note stays clean, because nothing is added to the markdown. Comments live in a separate JSON file under `.commenti/` at the root of the vault, with the same path as the note plus `.json`.
 
-## Installazione
+## Installation
 
-In Obsidian apri Impostazioni → Plugin della community, cerca «Commenti», installalo e attivalo. Poi, nelle impostazioni del plugin, scrivi il tuo nome come autore.
+In Obsidian, open Settings → Community plugins, search for "Commenti", install it and enable it. Then, in the plugin settings, enter your name as the author.
 
-Lo script `commenti.py` serve solo all'agente e Obsidian non lo scarica insieme al plugin: lo prendi dall'[ultima release](https://github.com/chioloenrico/obsidian-commenti/releases/latest) e lo copi in `.obsidian/plugins/commenti/`. Chiede Python 3, senza librerie esterne.
+The `commenti.py` script is only needed by the agent, and Obsidian doesn't download it with the plugin: get it from the [latest release](https://github.com/chioloenrico/obsidian-commenti/releases/latest) and copy it into `.obsidian/plugins/commenti/`. It needs Python 3 and no external libraries.
 
-Per installare il plugin a mano, copia `main.js`, `manifest.json` e `styles.css` della release nella stessa cartella, poi ricarica l'elenco dei plugin e attiva «Commenti».
+To install the plugin manually, copy `main.js`, `manifest.json` and `styles.css` from the release into the same folder, then reload the plugin list and enable "Commenti".
 
-## Commentare in Obsidian
+## Commenting in Obsidian
 
-- Selezioni il testo, poi tasto destro e «Aggiungi commento». Funziona anche dalla tavolozza dei comandi, cercando «Commenti», e se vuoi una scorciatoia la assegni da Impostazioni → Tasti di scelta rapida.
-- Cliccando su un testo evidenziato si apre un fumetto da cui modifichi, risolvi o elimini il commento. Se più commenti cadono sullo stesso punto, il fumetto li mostra tutti.
-- L'icona a fumetto nella barra laterale apre il pannello con tutti i commenti della nota.
+- Select the text, then right-click and choose "Add comment". It also works from the command palette with "Add comment on selection". There is no hotkey by default: if you want one, assign it in Settings → Hotkeys.
+- Clicking highlighted text opens a popover where you can edit, resolve or delete the comment. If several comments fall on the same spot, the popover shows them all.
+- The speech bubble icon in the left ribbon opens the panel with every comment in the note.
 
-L'evidenziazione si vede in modalità modifica, non in lettura. Il pannello funziona in tutte e due.
+Highlighting shows in editing view, not in reading view. The panel works in both.
 
-## Far lavorare l'agente sui commenti
+## Letting the agent work on the comments
 
-L'agente (Claude Code, Codex o un altro che lancia comandi nel terminale) usa `commenti.py` dalla radice del vault:
+The agent (Claude Code, Codex or any other that runs terminal commands) uses `commenti.py` from the root of the vault:
 
 ```sh
 P=.obsidian/plugins/commenti/commenti.py
-python3 $P lista --nota "La mia nota" --contesto 2      # i commenti aperti, con le righe intorno
-python3 $P rispondi <id> "cosa ho cambiato"             # annota cosa è stato fatto
-python3 $P risolvi <id> [<id> ...]                      # chiude i commenti lavorati
-python3 $P orfani                                        # commenti la cui frase non c'è più
+python3 $P list --note "My note" --context 2     # open comments, with the lines around them
+python3 $P reply <id> "what I changed"           # records what was done
+python3 $P resolve <id> [<id> ...]               # closes the comments it worked on
+python3 $P orphans                               # comments whose sentence is gone
 ```
 
-Anche l'agente può commentare, per esempio quando gli chiedi di rileggere un testo senza riscriverlo:
+The agent can also leave comments, for example when you ask it to review a text without rewriting it:
 
 ```sh
-python3 $P aggiungi --nota "La mia nota" --cita "frase esatta" "cosa non funziona"
-python3 $P aggiungi --nota "La mia nota" --file commenti.json   # [{"cita": "...", "testo": "..."}]
+python3 $P add --note "My note" --quote "exact sentence" "what doesn't work"
+python3 $P add --note "My note" --file comments.json   # [{"quote": "...", "text": "..."}]
 ```
 
-La citazione deve comparire una volta sola nella nota, altrimenti lo script non salva niente e dice quale non ha trovato. I commenti dell'agente sono firmati `Claude` (si cambia con `--autore`) e compaiono in Obsidian dopo pochi secondi, senza riaprire la nota.
+The quote must appear only once in the note, otherwise the script saves nothing and tells you which one it couldn't match. The agent's comments are signed `Claude` (change it with `--author`) and show up in Obsidian after a few seconds, without reopening the note.
 
-Nel file di istruzioni dell'agente (`CLAUDE.md`, `AGENTS.md`) basta una riga che dica di leggere i commenti con `lista`, lavorarli tutti e chiuderli con `rispondi` e `risolvi`.
+In the agent's instruction file (`CLAUDE.md`, `AGENTS.md`) one line is enough: read the comments with `list`, work through all of them and close them with `reply` and `resolve`.
 
-## Cosa succede quando il testo cambia
+The Italian command names from earlier versions (`lista`, `rispondi`, `risolvi`, `aggiungi`, `orfani`, `--nota`, `--cita` and so on) still work.
 
-Un commento non ricorda una posizione ma tre pezzi di testo: la frase citata, i 48 caratteri prima e i 48 dopo. Quando la nota cambia, il plugin ritrova la frase cercando prima frase e contesto insieme, poi la frase da sola, e se compare più volte sceglie quella col contesto più simile.
+## What happens when the text changes
 
-Riscrivere il resto della nota quindi non sposta il commento. Riscrivere la frase commentata invece lo lascia orfano, ed è voluto: se la frase è cambiata, il commento è stato lavorato, e `orfani` li mostra tutti insieme.
+A comment doesn't remember a position but three pieces of text: the quoted sentence, the 48 characters before it and the 48 after. When the note changes, the plugin finds the sentence again by looking first for the sentence together with its context, then for the sentence alone, and if it appears more than once it picks the one with the most similar context.
 
-## Limiti
+So rewriting the rest of the note doesn't move the comment. Rewriting the commented sentence, on the other hand, leaves it orphaned, and that's intended: if the sentence has changed, the comment has been dealt with, and `orphans` shows them all together.
 
-- Niente evidenziazione in modalità lettura.
-- Un commento ha una risposta sola, non un thread.
-- Se rinomini una nota il file dei commenti la segue. Se la cancelli il file resta, e `orfani` lo segnala.
+## Limits
 
-## Licenza
+- No highlighting in reading view.
+- A comment has a single reply, not a thread.
+- If you rename a note, its comment file follows it. If you delete it, the file stays, and `orphans` reports it.
+
+## License
 
 MIT.
