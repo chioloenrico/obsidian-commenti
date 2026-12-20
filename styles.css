@@ -260,3 +260,7 @@
   font-size: var(--font-ui-small);
   line-height: 1.45;
 }
+
+.commenti-fumetto-nascosto {
+  visibility: hidden;
+}

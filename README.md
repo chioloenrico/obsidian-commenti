@@ -8,16 +8,15 @@ La nota resta pulita, perché nel markdown non finisce niente. I commenti stanno
 
 ## Installazione
 
-1. Nel vault crea la cartella `.obsidian/plugins/commenti/`.
-2. Copia dentro `main.js`, `manifest.json`, `styles.css` e `commenti.py`.
-3. In Obsidian apri Impostazioni → Plugin della community, ricarica l'elenco e attiva «Commenti».
-4. Nelle impostazioni del plugin scrivi il tuo nome come autore.
+In Obsidian apri Impostazioni → Plugin della community, cerca «Commenti», installalo e attivalo. Poi, nelle impostazioni del plugin, scrivi il tuo nome come autore.
 
-Il plugin non è nel catalogo ufficiale di Obsidian, quindi si installa a mano. Lo script `commenti.py` serve solo all'agente e chiede Python 3, senza librerie esterne.
+Lo script `commenti.py` serve solo all'agente e Obsidian non lo scarica insieme al plugin: lo prendi dall'[ultima release](https://github.com/chioloenrico/obsidian-commenti/releases/latest) e lo copi in `.obsidian/plugins/commenti/`. Chiede Python 3, senza librerie esterne.
+
+Per installare il plugin a mano, copia `main.js`, `manifest.json` e `styles.css` della release nella stessa cartella, poi ricarica l'elenco dei plugin e attiva «Commenti».
 
 ## Commentare in Obsidian
 
-- Selezioni il testo, poi tasto destro e «Aggiungi commento». Funzionano anche `Cmd+Shift+M` e la tavolozza dei comandi, cercando «Commenti».
+- Selezioni il testo, poi tasto destro e «Aggiungi commento». Funziona anche dalla tavolozza dei comandi, cercando «Commenti», e se vuoi una scorciatoia la assegni da Impostazioni → Tasti di scelta rapida.
 - Cliccando su un testo evidenziato si apre un fumetto da cui modifichi, risolvi o elimini il commento. Se più commenti cadono sullo stesso punto, il fumetto li mostra tutti.
 - L'icona a fumetto nella barra laterale apre il pannello con tutti i commenti della nota.
 

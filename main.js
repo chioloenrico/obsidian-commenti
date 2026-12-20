@@ -1,6 +1,6 @@
 'use strict';
 
-const { Plugin, ItemView, Modal, Notice, MarkdownView, TFile, PluginSettingTab, Setting } = require('obsidian');
+const { Plugin, ItemView, Modal, Notice, MarkdownView, TFile, PluginSettingTab, Setting, normalizePath } = require('obsidian');
 const { EditorView, Decoration, ViewPlugin } = require('@codemirror/view');
 const { StateEffect } = require('@codemirror/state');
 
@@ -132,7 +132,7 @@ class ModaleCommento extends Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.addClass('commenti-modale');
-    contentEl.createEl('h3', { text: this.titolo });
+    this.titleEl.setText(this.titolo);
 
     if (this.citazione) {
       const q = contentEl.createDiv({ cls: 'commenti-modale-citazione' });
@@ -193,15 +193,13 @@ class Fumetto {
     for (const c of commenti) this.disegnaVoce(el, file, c);
 
     // posiziona sotto il click, e sopra se sotto non ci sta
-    el.style.visibility = 'hidden';
-    el.style.left = '0px';
-    el.style.top = '0px';
+    el.addClass('commenti-fumetto-nascosto');
+    el.setCssStyles({ left: '0px', top: '0px' });
     const r = el.getBoundingClientRect();
     const sinistra = Math.min(Math.max(8, x - 24), Math.max(8, window.innerWidth - r.width - 8));
     const alto = y + 18 + r.height > window.innerHeight ? Math.max(8, y - 14 - r.height) : y + 18;
-    el.style.left = sinistra + 'px';
-    el.style.top = alto + 'px';
-    el.style.visibility = '';
+    el.setCssStyles({ left: sinistra + 'px', top: alto + 'px' });
+    el.removeClass('commenti-fumetto-nascosto');
 
     const fuori = (evt) => { if (this.el && !this.el.contains(evt.target)) this.chiudi(); };
     const tasto = (evt) => { if (evt.key === 'Escape') this.chiudi(); };
@@ -502,8 +500,7 @@ module.exports = class PluginCommenti extends Plugin {
     this.addCommand({
       id: 'aggiungi',
       name: 'Aggiungi commento sulla selezione',
-      editorCallback: (editor, vista) => this.aggiungiCommento(editor, vista),
-      hotkeys: [{ modifiers: ['Mod', 'Shift'], key: 'M' }]
+      editorCallback: (editor, vista) => this.aggiungiCommento(editor, vista)
     });
 
     this.addCommand({
@@ -527,8 +524,6 @@ module.exports = class PluginCommenti extends Plugin {
     );
 
     this.addRibbonIcon('message-square', 'Commenti', () => this.apriPannello());
-
-    console.log('[commenti] plugin caricato, versione ' + this.manifest.version);
 
     this.registerEvent(
       this.app.workspace.on('file-open', async (file) => {
@@ -611,7 +606,7 @@ module.exports = class PluginCommenti extends Plugin {
   }
 
   percorsoSidecar(percorsoNota) {
-    return `${CARTELLA}/${percorsoNota}.json`;
+    return normalizePath(`${CARTELLA}/${percorsoNota}.json`);
   }
 
   async assicuraCartelle(percorsoFile) {
